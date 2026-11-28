@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 2026-11-29
+
+- Keyboard injections without any active DSH tool are now **logged but not shown as a banner** by default (`injectKeyBanner: false`). This removes the false positive caused by Chinese IMEs such as Sogou, which use `SendInput`/`keybd_event` while composing text.
+- Mouse injections continue to show the banner; set `injectKeyBanner: true` to restore the old always-banner behavior for keys.
+
 ## 0.4.1 — 2026-11-28
 
 - Raise the badge (`bottom: 64px`) so it no longer covers the composer’s context/status line.

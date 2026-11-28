@@ -77,6 +77,7 @@ dsh plugin --profile <你的 profile> add <仓库目录的绝对路径>
       - bitblt
       - "windows\\.forms"
     injectWatch: true                  # 第三层：模拟输入钩子
+    injectKeyBanner: false             # 键盘注入（如中文输入法）只记录、不弹横幅
     excludeFromCapture: true           # 截图/录屏中隐藏提示层（人仍可见）
     cancelOnPause: false               # true = 暂停时同时取消当前回合
     logDir: ""                         # 默认 %USERPROFILE%\.dsh\screen-guard；可设 D:\logs\screen-guard
@@ -135,7 +136,7 @@ node test/harness.mjs
 
 - 仅支持 Windows。
 - 第二层是**启发式**：关键词能覆盖常见脚本形态，但混淆/编译后的程序可能绕过；UIAutomation（如 `pywinauto` 通过 UIA Invoke）不产生注入输入，第三层也看不到。
-- 低层钩子看不到发往**更高权限窗口**（管理员/UAC）的输入；用户自己的 AutoHotkey、远程桌面注入会被识别为“模拟输入”，只能拿到前台目标窗口，拿不到注入来源进程。
+- 低层钩子看不到发往**更高权限窗口**（管理员/UAC）的输入；用户自己的 AutoHotkey、远程桌面注入会被识别为“模拟输入”，只能拿到前台目标窗口，拿不到注入来源进程。中文输入法（搜狗等）也可能用 `SendInput` 注入按键，默认只记日志、不弹横幅；需要时把 `injectKeyBanner` 设为 `true`。
 - `run_in_background` 启动的脚本在工具返回后不再算 in-flight：面板「结束桌面操作」覆盖不到，需要在 DSH 的后台任务里结束。
 - 截图隔离依赖 Windows 10 2004+；极旧系统或个别特殊采集实现可能仍会截到提示层；它也会让屏幕录像/共享看不到提示。
 - **安全边界**：插件与 agent 同用户同权限，agent 可以修改插件文件、杀提示进程、删日志或禁用插件。它是可见性与礼貌刹车，不是防恶意 agent 的安全机制；需要更强隔离时，把插件装到 agent 写不到的位置（只读 ACL/独立账号）并做完整性校验。

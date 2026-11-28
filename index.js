@@ -35,7 +35,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE_ID = "dsh-screen-guard";
-const VERSION = "0.4.1";
+const VERSION = "0.4.2";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OVERLAY_SCRIPT = join(HERE, "overlay.ps1");
 
@@ -74,6 +74,7 @@ const DEFAULTS = {
     "\\bmss\\b",
   ],
   injectWatch: true,
+  injectKeyBanner: false,
   excludeFromCapture: true,
   cancelOnPause: false,
   logDir: "",
@@ -208,6 +209,7 @@ function normalizeConfig(raw) {
       if (patterns.length > 0) config.shellPatterns = patterns;
     }
     if (typeof raw.injectWatch === "boolean") config.injectWatch = raw.injectWatch;
+    if (typeof raw.injectKeyBanner === "boolean") config.injectKeyBanner = raw.injectKeyBanner;
     if (typeof raw.excludeFromCapture === "boolean") config.excludeFromCapture = raw.excludeFromCapture;
     if (typeof raw.cancelOnPause === "boolean") config.cancelOnPause = raw.cancelOnPause;
     if (typeof raw.logDir === "string") config.logDir = raw.logDir;
@@ -939,6 +941,7 @@ function createGuard(ctx, config, warn) {
       return;
     }
     if (active > 0 || activeShell > 0) return;
+    if (kind === "key" && config.injectKeyBanner !== true) return;
     ensureOverlay();
     send(`show\t${encoded(TEXT.injectedTitle)}\t${encoded(TEXT.injectedHint(processName))}`);
     scheduleHide(8000);
