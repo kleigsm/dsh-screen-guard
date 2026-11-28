@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Screen Guard",
+    "description": "Shows a clear on-screen indicator whenever DSH touches your desktop — desktop tools, high-risk shell scripts, or simulated input — records every action to a local audit log, and lets you pause the agent with one hotkey so it never fights you for the mouse."
+  }
+}

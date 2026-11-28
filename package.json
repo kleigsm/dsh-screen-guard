@@ -1,0 +1,61 @@
+{
+  "name": "dsh-screen-guard",
+  "version": "0.3.0",
+  "description": "On-screen indicator, audit log, high-risk shell and injected-input detection, and one-key pause/stop for DSH desktop control on Windows.",
+  "type": "module",
+  "license": "MIT",
+  "author": "kleigsm",
+  "homepage": "https://github.com/kleigsm/dsh-screen-guard#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kleigsm/dsh-screen-guard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kleigsm/dsh-screen-guard/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "desktop",
+    "screen-guard",
+    "audit",
+    "automation",
+    "windows",
+    "computer-use"
+  ],
+  "engines": {
+    "dsh": ">=0.2.1"
+  },
+  "scripts": {
+    "test": "node test/harness.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "overlay.ps1",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "test/harness.mjs",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}
