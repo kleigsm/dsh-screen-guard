@@ -23,6 +23,7 @@ window.__ModuleLoader__.load({
     const COLORS = {
       surface: "var(--dsw-alias-bg-overlay, #ffffff)",
       border: "var(--dsw-alias-border-l1, rgba(20,24,32,.14))",
+      borderStrong: "var(--dsw-alias-border-l2, rgba(20,24,32,.24))",
       text: "var(--dsw-alias-label-primary, #171a20)",
       muted: "var(--dsw-alias-label-secondary, #61656e)",
       accent: "var(--dsw-alias-brand-primary, #2f6fed)",
@@ -63,7 +64,10 @@ window.__ModuleLoader__.load({
         mute: "静音注入提示 10 分钟",
         unmute: "取消静音",
         muted: "注入提示已静音 10 分钟",
-        stopTask: "停止当前任务",
+        stopTask: "结束桌面操作",
+        stopLabel: "结束热键",
+        stopFailed: "已暂停；但取消当前回合失败，请在 DSH 里点 Stop。",
+        cancelUnavailable: "取消接口暂不可用；点击会先暂停后续操作。",
         noActiveTurn: "当前没有可停止的回合",
       },
       en: {
@@ -97,7 +101,10 @@ window.__ModuleLoader__.load({
         mute: "Mute injection alerts (10 min)",
         unmute: "Unmute injection alerts",
         muted: "Injection alerts muted for 10 minutes",
-        stopTask: "Stop current turn",
+        stopTask: "End desktop operation",
+        stopLabel: "Stop hotkey",
+        stopFailed: "Paused, but cancelling the turn failed. Use DSH's Stop button.",
+        cancelUnavailable: "Cancel API unavailable; clicking still pauses future actions.",
         noActiveTurn: "No active turn to stop",
       },
     };
@@ -244,6 +251,28 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function ShieldIcon() {
+      return h(
+        "svg",
+        {
+          width: 16,
+          height: 16,
+          viewBox: "0 0 64 64",
+          "aria-hidden": true,
+          style: { display: "block", flex: "none" },
+        },
+        h("path", {
+          d: "M32 7l19 7.6v14.1C51 42 42.6 51.3 32 56 21.4 51.3 13 42 13 28.7V14.6L32 7z",
+          fill: "currentColor",
+          fillOpacity: 0.16,
+          stroke: "currentColor",
+          strokeWidth: 4,
+          strokeLinejoin: "round",
+        }),
+        h("circle", { cx: 32, cy: 30, r: 5, fill: "currentColor" }),
+      );
+    }
+
     function GuardPill(props) {
       const ctx = props.__ctx;
       const t = copyOf(ctx);
@@ -251,6 +280,27 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(false);
       const [busy, setBusy] = React.useState(false);
       const [actionError, setActionError] = React.useState(null);
+      const [hover, setHover] = React.useState(false);
+      const pillRef = React.useRef(null);
+      const cardRef = React.useRef(null);
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        function onPointerDown(event) {
+          const target = event.target;
+          if (cardRef.current?.contains(target) || pillRef.current?.contains(target)) return;
+          setOpen(false);
+        }
+        function onKeyDown(event) {
+          if (event.key === "Escape") setOpen(false);
+        }
+        document.addEventListener("pointerdown", onPointerDown, true);
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+          document.removeEventListener("pointerdown", onPointerDown, true);
+          document.removeEventListener("keydown", onKeyDown);
+        };
+      }, [open]);
 
       const paused = snapshot?.paused === true;
       const acting = Number(snapshot?.active ?? 0) > 0;
@@ -280,8 +330,8 @@ window.__ModuleLoader__.load({
         setActionError(null);
         try {
           const body = await control(action);
-          if (action === "cancel-turn" && body && body.cancelled === false) {
-            setActionError(t.noActiveTurn);
+          if ((action === "cancel-turn" || action === "stop-now") && body && body.cancelled === false) {
+            setActionError(action === "stop-now" ? t.stopFailed : t.noActiveTurn);
             return;
           }
           if (body) setActionError(null);
@@ -292,7 +342,23 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const statusLine = error && snapshot === null
+      const offline = error && snapshot === null;
+      const statusText = offline
+        ? t.offline
+        : paused
+          ? t.paused
+          : shelling
+            ? t.shelling
+            : acting
+              ? t.acting
+              : injected
+                ? t.injected
+                : "";
+      const statusTone = paused ? COLORS.warn : injected ? COLORS.accent : COLORS.muted;
+      const iconColor = offline ? COLORS.muted : paused ? COLORS.warn : COLORS.accent;
+      const stopHotkey = snapshot?.stopHotkey || "Ctrl+Alt+Shift+Esc";
+
+      const statusLine = offline
         ? t.offline
         : paused
           ? t.statusPaused + (snapshot?.hotkeyOk === false ? t.hotkeyUnavailable : "")
@@ -309,6 +375,7 @@ window.__ModuleLoader__.load({
       const pill = h(
         "div",
         {
+          ref: pillRef,
           role: "button",
           tabIndex: 0,
           "aria-expanded": open,
@@ -321,37 +388,47 @@ window.__ModuleLoader__.load({
               setOpen((value) => !value);
             }
           },
+          onMouseEnter: () => setHover(true),
+          onMouseLeave: () => setHover(false),
           style: {
             display: "flex",
             alignItems: "center",
-            gap: 8,
-            height: 30,
-            padding: "0 12px",
-            borderRadius: 999,
-            border: `1px solid ${COLORS.border}`,
-            background: COLORS.surface,
+            gap: 7,
+            height: 28,
+            padding: "0 9px 0 8px",
+            borderRadius: 8,
+            border: `1px solid ${hover ? COLORS.borderStrong : COLORS.border}`,
+            background: hover ? "var(--dsw-alias-bg-layer-2, #f5f6f8)" : COLORS.surface,
             color: COLORS.text,
-            boxShadow: "0 4px 16px rgba(0,0,0,.12)",
+            boxShadow: "0 2px 10px rgba(0,0,0,.08)",
             cursor: "pointer",
             userSelect: "none",
             fontSize: 12,
-            lineHeight: "30px",
+            lineHeight: "28px",
             whiteSpace: "nowrap",
+            transition: "background 120ms ease, border-color 120ms ease",
           },
         },
-        h("span", { style: dotStyle(dot, acting && !paused) }),
+        h(
+          "span",
+          { style: { position: "relative", display: "flex", width: 16, height: 16, color: iconColor } },
+          h(ShieldIcon, null),
+          h("span", {
+            style: {
+              position: "absolute",
+              right: -2,
+              bottom: -2,
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              background: dot,
+              border: `1.5px solid ${COLORS.surface}`,
+            },
+          }),
+        ),
         h("span", { style: { fontWeight: 500 } }, t.name),
-        error && snapshot === null
-          ? h("span", { style: { color: COLORS.muted } }, t.offline)
-          : paused
-            ? h("span", { style: { color: COLORS.warn } }, t.paused)
-            : shelling
-              ? h("span", { style: { color: COLORS.muted } }, t.shelling)
-              : acting
-                ? h("span", { style: { color: COLORS.muted, maxWidth: 140, overflow: "hidden", textOverflow: "ellipsis" } }, t.acting)
-                : injected
-                  ? h("span", { style: { color: COLORS.accent } }, t.injected)
-                  : null,
+        statusText ? h("span", { style: { color: statusTone } }, statusText) : null,
+        h("span", { style: { color: COLORS.muted, fontSize: 8, marginLeft: 1 } }, open ? "▲" : "▼"),
       );
 
       if (!open) {
@@ -363,11 +440,12 @@ window.__ModuleLoader__.load({
       const card = h(
         "div",
         {
+          ref: cardRef,
           style: {
             width: 360,
             maxHeight: 500,
             overflow: "auto",
-            borderRadius: 14,
+            borderRadius: 12,
             border: `1px solid ${COLORS.border}`,
             background: COLORS.surface,
             color: COLORS.text,
@@ -380,7 +458,7 @@ window.__ModuleLoader__.load({
         h(
           "div",
           { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 8 } },
-          h("span", { style: dotStyle(dot, acting && !paused) }),
+          h("span", { style: { color: iconColor, display: "flex" } }, h(ShieldIcon, null)),
           h("strong", { style: { fontSize: 13, flex: 1 } }, t.title),
           h("span", { style: { color: COLORS.muted } }, `${t.hotkeyLabel} ${hotkey}`),
         ),
@@ -388,6 +466,11 @@ window.__ModuleLoader__.load({
           "div",
           { style: { color: paused ? COLORS.warn : acting ? COLORS.accent : COLORS.muted, marginBottom: 6 } },
           statusLine,
+        ),
+        h(
+          "div",
+          { style: { color: COLORS.muted, marginBottom: 6, fontSize: 11 } },
+          `${t.stopLabel} ${stopHotkey}`,
         ),
         overlayBad
           ? h(
@@ -475,7 +558,7 @@ window.__ModuleLoader__.load({
               {
                 type: "button",
                 disabled: busy,
-                onClick: () => run("cancel-turn"),
+                onClick: () => run("stop-now"),
                 style: {
                   width: "100%",
                   height: 30,
@@ -491,6 +574,9 @@ window.__ModuleLoader__.load({
               },
               t.stopTask,
             )
+          : null,
+        snapshot?.canCancel && snapshot.cancelReady === false
+          ? h("div", { style: { color: COLORS.muted, marginTop: 4, fontSize: 11 } }, t.cancelUnavailable)
           : null,
         actionError
           ? h("div", { style: { color: COLORS.error, marginTop: 8, overflowWrap: "anywhere" } }, actionError)

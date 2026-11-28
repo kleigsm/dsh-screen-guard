@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-11-28
+
+- Emergency stop hotkey `Ctrl+Alt+Shift+Esc`: pauses future actions and calls `session.cancel` for the active turn.
+- Panel button renamed to “结束桌面操作” and now performs pause + cancel in one click; it reports when the cancel API is unavailable.
+- Clicking anywhere outside the panel (or pressing Escape) closes it; the panel no longer requires a second click on the badge.
+- Badge restyled to match DSH: shield glyph, status dot, 8px radius, theme surface/border tokens, hover state and chevron.
+- Boot/audit now record `stopHotkey`, `cancelReady` and cancel outcomes.
+
 ## 0.3.0 — 2026-11-28
 
 - Pause now distinguishes an in-flight call: the banner says “当前操作仍在进行” and falls back to plain paused when the call ends (`pause` audit gets `busy`).

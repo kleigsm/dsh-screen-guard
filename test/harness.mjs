@@ -217,6 +217,10 @@ try {
   console.log(`/control unmute ${unmuted.status} active=${unmuted.body.muteUntil > Date.now()}`);
   const cancelled = await callControl("cancel-turn");
   console.log(`/control cancel-turn ${cancelled.status} cancelled=${cancelled.body.cancelled} session=${cancellations[0]?.sessionId}`);
+  const stopped = await callControl("stop-now");
+  console.log(`/control stop-now ${stopped.status} paused=${stopped.body.paused} cancelled=${stopped.body.cancelled} cancelReady=${stopped.body.cancelReady}`);
+  const resumedAgain = await callControl("resume");
+  console.log(`/control resume2 ${resumedAgain.status} paused=${resumedAgain.body.paused}`);
   const restarted = await callControl("restart-overlay");
   console.log(`/control restart ${restarted.status} overlay=${restarted.body.overlay}`);
   await sleep(2500);

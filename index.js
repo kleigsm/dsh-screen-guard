@@ -35,13 +35,14 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE_ID = "dsh-screen-guard";
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OVERLAY_SCRIPT = join(HERE, "overlay.ps1");
 
 const DEFAULTS = {
   enabled: true,
   hotkey: "Ctrl+Alt+Esc",
+  stopHotkey: "Ctrl+Alt+Shift+Esc",
   toolPrefixes: ["mcp__windows__", "pilot_", "computer_", "desktop_"],
   shellTools: ["pwsh", "bash"],
   shellPatterns: [
@@ -193,6 +194,7 @@ function normalizeConfig(raw) {
   if (raw !== null && typeof raw === "object") {
     if (typeof raw.enabled === "boolean") config.enabled = raw.enabled;
     if (typeof raw.hotkey === "string") config.hotkey = raw.hotkey;
+    if (typeof raw.stopHotkey === "string") config.stopHotkey = raw.stopHotkey;
     if (Array.isArray(raw.toolPrefixes)) {
       const prefixes = raw.toolPrefixes.filter((entry) => typeof entry === "string" && entry !== "");
       if (prefixes.length > 0) config.toolPrefixes = prefixes;
@@ -310,6 +312,7 @@ function fileSize(path) {
 
 function createGuard(ctx, config, warn) {
   const hotkey = parseHotkey(config.hotkey) ?? parseHotkey(DEFAULTS.hotkey);
+  const stopHotkey = parseHotkey(config.stopHotkey) ?? parseHotkey(DEFAULTS.stopHotkey);
   const baseDirectory = join(dshHome(), "screen-guard");
   const statePath = join(baseDirectory, "state.json");
   const configuredLogDir = readLogDirOverride();
@@ -352,6 +355,7 @@ function createGuard(ctx, config, warn) {
   let startTimer = null;
   let pending = [];
   let hotkeyOk = false;
+  let stopHotkeyOk = false;
   let injectWatchOk = false;
   let overlayError = null;
   let restartCount = 0;
@@ -541,6 +545,15 @@ function createGuard(ctx, config, warn) {
       warn(`the global hotkey ${hotkey.label} is already taken by another program; use the Web UI button instead`);
       return;
     }
+    if (text === "hotkey-stop-ok") {
+      stopHotkeyOk = true;
+      return;
+    }
+    if (text === "hotkey-stop-fail") {
+      stopHotkeyOk = false;
+      warn(`the stop hotkey ${stopHotkey.label} is already taken by another program; use the Web UI button instead`);
+      return;
+    }
     if (text === "inject-ok") {
       injectWatchOk = true;
       return;
@@ -565,13 +578,25 @@ function createGuard(ctx, config, warn) {
         startTimer = null;
       }
       flushPending();
-      appendAudit({ kind: "overlay", state: "ready", hotkey: hotkey.label, injectWatch: injectWatchOk, pid: child?.pid ?? null });
+      appendAudit({
+        kind: "overlay",
+        state: "ready",
+        hotkey: hotkey.label,
+        stopHotkey: stopHotkey.label,
+        stopHotkeyOk,
+        injectWatch: injectWatchOk,
+        pid: child?.pid ?? null,
+      });
       if (paused) showPaused();
       else if (active > 0) showActive(lastTool);
       return;
     }
     if (text === "hotkey") {
       setPaused(!paused, "hotkey");
+      return;
+    }
+    if (text === "hotkey-stop") {
+      stopNow("hotkey-stop");
       return;
     }
   }
@@ -602,6 +627,10 @@ function createGuard(ctx, config, warn) {
           String(hotkey.mods),
           "-Vk",
           String(hotkey.vk),
+          "-StopMods",
+          String(stopHotkey.mods),
+          "-StopVk",
+          String(stopHotkey.vk),
           "-ExcludeCapture",
           config.excludeFromCapture ? "1" : "0",
         ],
@@ -728,7 +757,7 @@ function createGuard(ctx, config, warn) {
     pushRecent({ ts: Date.now(), kind: next ? "pause" : "resume", source });
     ensureOverlay();
     if (next) {
-      if (config.cancelOnPause && (active > 0 || activeShell > 0)) cancelActiveSession();
+      if (config.cancelOnPause && (active > 0 || activeShell > 0)) cancelActiveSession("pause");
       if (active > 0 || activeShell > 0) showPausedBusy();
       else showPaused();
     } else if (ready) {
@@ -737,20 +766,42 @@ function createGuard(ctx, config, warn) {
     }
   }
 
-  function cancelActiveSession() {
+  function isCancelReady() {
+    try {
+      return typeof ctx?.get?.("sessionController")?.cancel === "function";
+    } catch {
+      return false;
+    }
+  }
+
+  function cancelActiveSession(source = "panel") {
     const sessionId = lastActiveSessionId;
-    if (sessionId === null) return false;
+    if (sessionId === null) {
+      appendAudit({ kind: "cancel-turn", ok: false, reason: "no-active-session", source });
+      return false;
+    }
     try {
       const controller = typeof ctx?.get === "function" ? ctx.get("sessionController") : undefined;
-      if (controller === null || controller === undefined || typeof controller.cancel !== "function") return false;
+      if (controller === null || controller === undefined || typeof controller.cancel !== "function") {
+        appendAudit({ kind: "cancel-turn", ok: false, reason: "service-unavailable", session: sessionId, source });
+        return false;
+      }
       controller.cancel({ sessionId });
-      appendAudit({ kind: "cancel-turn", session: sessionId });
+      appendAudit({ kind: "cancel-turn", ok: true, session: sessionId, source });
       pushRecent({ ts: Date.now(), kind: "cancel", session: sessionId });
       return true;
     } catch (error) {
+      appendAudit({ kind: "cancel-turn", ok: false, error: String(error), session: sessionId, source });
       warn(`could not cancel the active turn: ${String(error)}`);
       return false;
     }
+  }
+
+  function stopNow(source) {
+    if (!paused) setPaused(true, source);
+    const cancelled = cancelActiveSession(source);
+    appendAudit({ kind: "stop", source, cancelled });
+    return cancelled;
   }
 
   function isDesktopTool(execution) {
@@ -940,6 +991,9 @@ function createGuard(ctx, config, warn) {
       paused,
       hotkey: hotkey.label,
       hotkeyOk,
+      stopHotkey: stopHotkey.label,
+      stopHotkeyOk,
+      cancelReady: isCancelReady(),
       injectWatch: injectWatchOk,
       overlay: overlayStatus(),
       overlayError,
@@ -1060,11 +1114,20 @@ function createGuard(ctx, config, warn) {
                       return;
                     }
                     const action = body?.action;
-                    const allowed = ["pause", "resume", "toggle", "mute", "unmute", "restart-overlay", "cancel-turn"];
+                    const allowed = [
+                      "pause",
+                      "resume",
+                      "toggle",
+                      "mute",
+                      "unmute",
+                      "restart-overlay",
+                      "cancel-turn",
+                      "stop-now",
+                    ];
                     if (!allowed.includes(action)) {
                       respond(response, 400, {
                         error:
-                          "expected { action: 'pause' | 'resume' | 'toggle' | 'mute' | 'unmute' | 'restart-overlay' | 'cancel-turn' }",
+                          "expected { action: 'pause' | 'resume' | 'toggle' | 'mute' | 'unmute' | 'restart-overlay' | 'cancel-turn' | 'stop-now' }",
                       });
                       return;
                     }
@@ -1073,8 +1136,12 @@ function createGuard(ctx, config, warn) {
                     else if (action === "toggle") setPaused(!paused, "panel");
                     else if (action === "mute") muteUntil = Date.now() + 10 * 60 * 1000;
                     else if (action === "unmute") muteUntil = 0;
-                    else if (action === "cancel-turn") {
-                      const cancelled = cancelActiveSession();
+                    else if (action === "stop-now") {
+                      const cancelled = stopNow("panel");
+                      respond(response, 200, { ...stateSnapshot(), cancelled });
+                      return;
+                    } else if (action === "cancel-turn") {
+                      const cancelled = cancelActiveSession("panel");
                       respond(response, 200, { ...stateSnapshot(), cancelled });
                       return;
                     } else restartOverlay();
@@ -1201,7 +1268,14 @@ function createGuard(ctx, config, warn) {
   }
 
   ensureDirectory();
-  appendAudit({ kind: "boot", version: VERSION, hotkey: hotkey.label, paused });
+  appendAudit({
+    kind: "boot",
+    version: VERSION,
+    hotkey: hotkey.label,
+    stopHotkey: stopHotkey.label,
+    paused,
+    cancelReady: isCancelReady(),
+  });
 
   installDispatchHooks();
   registerRoutes();

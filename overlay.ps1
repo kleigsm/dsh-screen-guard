@@ -18,6 +18,8 @@
 param(
   [int]$Mods = 3,
   [int]$Vk = 27,
+  [int]$StopMods = 7,
+  [int]$StopVk = 27,
   [int]$DemoSeconds = 0,
   [int]$ExcludeCapture = 1
 )
@@ -73,7 +75,9 @@ namespace DshScreenGuard
     internal sealed class HotkeyWindow : NativeWindow
     {
         public const int HotkeyId = 0x5347;
+        public const int StopHotkeyId = 0x5348;
         public event Action Pressed;
+        public event Action StopPressed;
 
         public HotkeyWindow()
         {
@@ -85,15 +89,28 @@ namespace DshScreenGuard
             return Native.RegisterHotKey(this.Handle, HotkeyId, mods, vk);
         }
 
+        public bool RegisterStop(uint mods, uint vk)
+        {
+            return Native.RegisterHotKey(this.Handle, StopHotkeyId, mods, vk);
+        }
+
         public void Unregister()
         {
-            Native.UnregisterHotKey(this.Handle, HotkeyId);
+            try { Native.UnregisterHotKey(this.Handle, HotkeyId); } catch { }
+            try { Native.UnregisterHotKey(this.Handle, StopHotkeyId); } catch { }
         }
 
         protected override void WndProc(ref Message m)
         {
             if (m.Msg == Native.WM_HOTKEY)
             {
+                int id = m.WParam.ToInt32();
+                if (id == StopHotkeyId)
+                {
+                    Action stop = this.StopPressed;
+                    if (stop != null) stop();
+                    return;
+                }
                 Action handler = this.Pressed;
                 if (handler != null) handler();
                 return;
@@ -520,7 +537,7 @@ namespace DshScreenGuard
         internal static bool ExcludeFromCapture = true;
 
         [STAThread]
-        public static int Run(uint mods, uint vk, int demoSeconds, int excludeCapture)
+        public static int Run(uint mods, uint vk, uint stopMods, uint stopVk, int demoSeconds, int excludeCapture)
         {
             ExcludeFromCapture = excludeCapture != 0;
             try { Native.SetProcessDpiAwarenessContext(new IntPtr(-4)); } catch { }
@@ -530,8 +547,12 @@ namespace DshScreenGuard
             overlay = new Overlay();
             hotkey = new HotkeyWindow();
             hotkey.Pressed += delegate { Console.Out.WriteLine("hotkey"); Console.Out.Flush(); };
+            hotkey.StopPressed += delegate { Console.Out.WriteLine("hotkey-stop"); Console.Out.Flush(); };
             try { hotkeyRegistered = hotkey.Register(mods, vk); } catch { hotkeyRegistered = false; }
             Console.Out.WriteLine(hotkeyRegistered ? "hotkey-ok" : "hotkey-fail");
+            bool stopRegistered = false;
+            try { stopRegistered = hotkey.RegisterStop(stopMods, stopVk); } catch { stopRegistered = false; }
+            Console.Out.WriteLine(stopRegistered ? "hotkey-stop-ok" : "hotkey-stop-fail");
             bool injectOk = InjectWatcher.Start();
             Console.Out.WriteLine(injectOk ? "inject-ok" : "inject-fail");
             Console.Out.Flush();
@@ -580,7 +601,7 @@ namespace DshScreenGuard
             injectTimer.Stop();
             maintainTimer.Stop();
             InjectWatcher.Stop();
-            try { if (hotkeyRegistered) hotkey.Unregister(); } catch { }
+            try { hotkey.Unregister(); } catch { }
             overlay.CloseAll();
             Console.Out.WriteLine("bye");
             Console.Out.Flush();
@@ -647,4 +668,4 @@ Add-Type -TypeDefinition $source -Language CSharp -ReferencedAssemblies System.W
 try { [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 
-exit [DshScreenGuard.Program]::Run([uint32]$Mods, [uint32]$Vk, $DemoSeconds, $ExcludeCapture)
+exit [DshScreenGuard.Program]::Run([uint32]$Mods, [uint32]$Vk, [uint32]$StopMods, [uint32]$StopVk, $DemoSeconds, $ExcludeCapture)
