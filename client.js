@@ -432,7 +432,7 @@ window.__ModuleLoader__.load({
       );
 
       if (!open) {
-        return h("div", { style: { position: "fixed", right: 16, bottom: 18, zIndex: 80, pointerEvents: "auto" } }, pill);
+        return h("div", { style: { position: "fixed", right: 16, bottom: 64, zIndex: 80, pointerEvents: "auto" } }, pill);
       }
 
       const operations = Array.isArray(snapshot?.operations) ? snapshot.operations.slice(0, 8) : [];
@@ -607,7 +607,7 @@ window.__ModuleLoader__.load({
           style: {
             position: "fixed",
             right: 16,
-            bottom: 18,
+            bottom: 64,
             zIndex: 80,
             display: "flex",
             flexDirection: "column",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-11-28
+
+- Raise the badge (`bottom: 64px`) so it no longer covers the composer’s context/status line.
+
 ## 0.4.0 — 2026-11-28
 
 - Emergency stop hotkey `Ctrl+Alt+Shift+Esc`: pauses future actions and calls `session.cancel` for the active turn.
