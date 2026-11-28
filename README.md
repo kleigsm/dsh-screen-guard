@@ -1,5 +1,7 @@
 # dsh-screen-guard
 
+[![npm](https://img.shields.io/npm/v/dsh-screen-guard?color=4d6bfe)](https://www.npmjs.com/package/dsh-screen-guard)
+
 让 DSH 操作电脑屏幕这件事**看得见、记得下、随时拦得住**（Windows）。
 
 DSH 的桌面能力默认没有任何屏幕提示；更隐蔽的是——即使不用 Windows-MCP，`pwsh` 里跑一段 `pyautogui` / `ctypes` 脚本、或者一个 skill 自带脚本，一样能直接动鼠标键盘。这个插件覆盖三层：
@@ -34,7 +36,7 @@ DSH 的桌面能力默认没有任何屏幕提示；更隐蔽的是——即使�
 dsh plugin --profile <你的 profile> add github:kleigsm/dsh-screen-guard
 ```
 
-从 npm（发布后）：
+从 npm：
 
 ```powershell
 dsh plugin --profile <你的 profile> add dsh-screen-guard
