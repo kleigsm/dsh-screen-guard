@@ -35,7 +35,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE_ID = "dsh-screen-guard";
-const VERSION = "0.4.3";
+const VERSION = "0.4.4";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OVERLAY_SCRIPT = join(HERE, "overlay.ps1");
 

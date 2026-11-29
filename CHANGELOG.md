@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4 — 2026-11-30
+
+- Lower `engines.dsh` to `>=0.2.2-rc.1` so the current DSH desktop (0.2.2-rc.5) can load the plugin. That release already exposes `connection.requestRejection`, so the host gate and fail-closed behavior are unchanged from 0.4.3.
+- No functional changes beyond the version range.
+
 ## 0.4.3 — 2026-11-30
 
 - Every `/state` and `/control` request now goes through DSH's host admission gate (`connection.requestRejection`): its Host/Origin fence and browser login run before the plugin answers, and a host without the gate is refused instead of allowed.

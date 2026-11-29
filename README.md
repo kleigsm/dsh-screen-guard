@@ -26,7 +26,7 @@ DSH 的桌面能力默认没有任何屏幕提示；更隐蔽的是——即使�
 
 - Windows 10 2004+ 或 Windows 11（截图隔离依赖 `WDA_EXCLUDEFROMCAPTURE`）
 - Windows PowerShell 5.1（`powershell.exe`）
-- dsh `>= 0.2.3`
+- dsh `>= 0.2.2-rc.1`
 
 ## 安装
 
