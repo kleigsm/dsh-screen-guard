@@ -1,6 +1,6 @@
 {
   "name": "dsh-screen-guard",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "On-screen indicator, audit log, high-risk shell and injected-input detection, and one-key pause/stop for DSH desktop control on Windows.",
   "type": "module",
   "license": "MIT",
@@ -25,7 +25,7 @@
     "computer-use"
   ],
   "engines": {
-    "dsh": ">=0.2.1"
+    "dsh": ">=0.2.3"
   },
   "scripts": {
     "test": "node test/harness.mjs"

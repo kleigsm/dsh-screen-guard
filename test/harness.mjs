@@ -27,6 +27,12 @@ const cancelController = {
   },
 };
 
+const connection = {
+  requestRejection(request) {
+    return request?.headers?.["x-test-deny"] === "1" ? 401 : undefined;
+  },
+};
+
 const ctx = {
   logger: null,
   tools: {
@@ -49,12 +55,13 @@ const ctx = {
         protocol: "http:",
       },
       get(name) {
-        return name === "connection" ? null : undefined;
+        return name === "connection" ? connection : undefined;
       },
     });
   },
   get(name) {
     if (name === "sessionController") return cancelController;
+    if (name === "connection") return connection;
     return undefined;
   },
   effect(cb) {
@@ -130,17 +137,18 @@ function mockResponse() {
 function routeOf(suffix) {
   return routes.find((route) => String(route.path).endsWith(suffix));
 }
-async function callState() {
+async function callState(headers = {}) {
   const route = routeOf("/state");
   const response = mockResponse();
-  await route.handler({ method: "GET" }, response);
+  await route.handler({ method: "GET", headers }, response);
   await response.finished;
   return { status: response.status, body: JSON.parse(response.payload) };
 }
-async function callControl(action) {
+async function callControl(action, headers = {}) {
   const route = routeOf("/control");
   const request = Readable.from([Buffer.from(JSON.stringify({ action }))]);
   request.method = "POST";
+  request.headers = headers;
   const response = mockResponse();
   await route.handler(request, response);
   await response.finished;
@@ -204,7 +212,12 @@ try {
   console.log(`guard paused risky shell: ${guards[0]({ name: "pwsh", arguments: { command: 'python -c "import pyautogui"' }, callId: "g3" }) ? "DENY" : "allow"}`);
   console.log(`guard paused script shell: ${guards[0]({ name: "pwsh", arguments: { command: `python "${scriptPath}"`, workdir: home }, callId: "g4" }) ? "DENY" : "allow"}`);
 
-  // 4. Web routes: state snapshot, then resume through the control route.
+  // 4. Web routes: the host gate must refuse unadmitted requests, then the
+  // panel's own requests must go through.
+  const deniedState = await callState({ "x-test-deny": "1" });
+  console.log(`/state denied ${deniedState.status}`);
+  const deniedControl = await callControl("resume", { "x-test-deny": "1" });
+  console.log(`/control denied ${deniedControl.status}`);
   const state = await callState();
   console.log(`/state ${state.status} paused=${state.body.paused} activity=${state.body.activity} ops=${state.body.operations.length}`);
   const resumed = await callControl("resume");

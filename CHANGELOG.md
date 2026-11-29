@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3 — 2026-11-30
+
+- Every `/state` and `/control` request now goes through DSH's host admission gate (`connection.requestRejection`): its Host/Origin fence and browser login run before the plugin answers, and a host without the gate is refused instead of allowed.
+- `engines.dsh` is now `>=0.2.3`, the first host version with that gate.
+- This closes the HTTP-route access disclosure added to the marketplace entry; the catalog description can be updated to remove it.
+
 ## 0.4.2 — 2026-11-29
 
 - Keyboard injections without any active DSH tool are now **logged but not shown as a banner** by default (`injectKeyBanner: false`). This removes the false positive caused by Chinese IMEs such as Sogou, which use `SendInput`/`keybd_event` while composing text.

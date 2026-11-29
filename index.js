@@ -35,7 +35,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE_ID = "dsh-screen-guard";
-const VERSION = "0.4.2";
+const VERSION = "0.4.3";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 const OVERLAY_SCRIPT = join(HERE, "overlay.ps1");
 
@@ -1027,22 +1027,23 @@ function createGuard(ctx, config, warn) {
     }
   }
 
-  function browserSession(scoped, request) {
+  /**
+   * Ask the host's own request gate before serving a route. DSH's Connection
+   * service runs both its Host/Origin fence and its browser login; a missing
+   * gate is treated as a refusal so an older host can never expose these
+   * routes by accident.
+   */
+  function hostAdmission(scoped, request) {
     try {
       const connection =
         (typeof scoped?.get === "function" ? scoped.get("connection") : undefined) ??
         (typeof ctx?.get === "function" ? ctx.get("connection") : undefined);
-      const auth = connection?.browserAuth;
-      if (auth === null || auth === undefined || typeof auth.isAuthenticated !== "function") return null;
-      let secure = false;
-      try {
-        secure = scoped?.get?.("webServer")?.protocol === "https:";
-      } catch {
-        secure = false;
-      }
-      return auth.isAuthenticated(request, secure) === true;
+      const gate = connection?.requestRejection;
+      if (typeof gate !== "function") return 401;
+      const rejection = gate.call(connection, request);
+      return typeof rejection === "number" ? rejection : null;
     } catch {
-      return false;
+      return 401;
     }
   }
 
@@ -1082,12 +1083,13 @@ function createGuard(ctx, config, warn) {
             path: STATE_ROUTE,
             handler: (request, response) => {
               try {
-                if (request.method !== "GET") {
-                  respond(response, 405, { error: "method not allowed" });
+                const rejection = hostAdmission(scoped, request);
+                if (rejection !== null) {
+                  respond(response, rejection, { error: "not admitted" });
                   return;
                 }
-                if (browserSession(scoped, request) === false) {
-                  respond(response, 401, { error: "this panel has to be read from the DSH window" });
+                if (request.method !== "GET") {
+                  respond(response, 405, { error: "method not allowed" });
                   return;
                 }
                 respond(response, 200, stateSnapshot());
@@ -1105,6 +1107,11 @@ function createGuard(ctx, config, warn) {
             kind: "exact",
             path: CONTROL_ROUTE,
             handler: (request, response) => {
+              const rejection = hostAdmission(scoped, request);
+              if (rejection !== null) {
+                respond(response, rejection, { error: "not admitted" });
+                return;
+              }
               if (request.method !== "POST") {
                 respond(response, 405, { error: "method not allowed" });
                 return;
@@ -1112,10 +1119,6 @@ function createGuard(ctx, config, warn) {
               readBody(request).then(
                 (body) => {
                   try {
-                    if (browserSession(scoped, request) === false) {
-                      respond(response, 401, { error: "this change has to come from the DSH window" });
-                      return;
-                    }
                     const action = body?.action;
                     const allowed = [
                       "pause",
